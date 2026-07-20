@@ -1,0 +1,16 @@
+{
+  "incidentId": "INC-APEX-0720",
+  "asOf": "2026-07-20",
+  "supplierId": "SUP-APEX",
+  "partId": "MCU-47",
+  "erpEta": "2026-08-01",
+  "supplierEmailEta": "2026-08-13",
+  "reportedDelayDays": 12,
+  "affectedSkuIds": ["SKU-A", "SKU-B", "SKU-C", "SKU-D"],
+  "affectedOrderCount": 12,
+  "strategicAccountIds": ["ACC-NORTHSTAR", "ACC-HELIOS", "ACC-VECTOR"],
+  "strategicExposureUsd": 780000,
+  "totalExposureUsd": 1000000,
+  "brnoGrossUnits": 700,
+  "brnoReservedUnits": 600
+}

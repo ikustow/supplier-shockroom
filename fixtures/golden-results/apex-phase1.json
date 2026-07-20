@@ -1,0 +1,23 @@
+{
+  "graph": {
+    "nodeCount": 18,
+    "edgeCount": 17,
+    "rootNodeId": "SUP-APEX"
+  },
+  "stockouts": {
+    "SKU-A": "2026-07-27",
+    "SKU-B": "2026-07-29",
+    "SKU-C": "2026-08-02",
+    "SKU-D": "2026-08-09"
+  },
+  "scenarios": {
+    "SCN-PREMIUM": { "spendUsd": 163400, "atRiskOrderCount": 0, "marginImpactPoints": 1.634, "feasible": true },
+    "SCN-REALLOC": { "spendUsd": 18000, "atRiskOrderCount": 7, "marginImpactPoints": 0.18, "feasible": true },
+    "SCN-HYBRID": { "spendUsd": 102200, "atRiskOrderCount": 1, "marginImpactPoints": 1.022, "feasible": true }
+  },
+  "hybridSensitivity": {
+    "-5": 1,
+    "0": 1,
+    "5": 2
+  }
+}

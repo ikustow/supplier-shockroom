@@ -1,1 +1,11 @@
-{"name":"@supplier-shockroom/evals","version":"0.0.0","private":true,"type":"module"}
+{
+  "name": "@supplier-shockroom/evals",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@supplier-shockroom/contracts": "*",
+    "@supplier-shockroom/data": "*",
+    "@supplier-shockroom/domain": "*"
+  }
+}

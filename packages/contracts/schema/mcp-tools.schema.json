@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supplier-shockroom.local/schema/mcp-tools.schema.json",
+  "title": "Supplier Shockroom MCP payloads",
+  "$defs": {
+    "caseRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId"],
+      "properties": { "caseId": { "type": "string" } }
+    },
+    "sourceFact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sourceId", "sourceType", "observedAt", "confidence", "value"],
+      "properties": {
+        "sourceId": { "type": "string" },
+        "sourceType": { "enum": ["erp", "supplier_email", "quote", "inventory", "order", "historical_incident", "calculation"] },
+        "observedAt": { "type": "string", "format": "date-time" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "value": {}
+      }
+    },
+    "errorEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "retryable", "correlationId"],
+      "properties": {
+        "code": { "enum": ["INVALID_INPUT", "NOT_FOUND", "CONFLICT", "STALE_STATE", "APPROVAL_REQUIRED", "APPROVAL_EXPIRED", "CONSTRAINT_VIOLATION", "INTERNAL"] },
+        "message": { "type": "string" },
+        "retryable": { "type": "boolean" },
+        "correlationId": { "type": "string" },
+        "details": { "type": "object" }
+      }
+    },
+    "getDisruptionEventInput": {
+      "type": "object", "additionalProperties": false, "minProperties": 1,
+      "properties": { "incidentId": { "type": "string" }, "supplierName": { "type": "string" }, "partId": { "type": "string" } }
+    },
+    "getDisruptionEventOutput": {
+      "type": "object", "additionalProperties": false, "required": ["incident", "facts", "conflicts"],
+      "properties": { "incident": { "type": "object" }, "facts": { "type": "array", "items": { "$ref": "#/$defs/sourceFact" } }, "conflicts": { "type": "array", "items": { "type": "object" } } }
+    },
+    "getSupplyContextInput": {
+      "type": "object", "additionalProperties": false, "required": ["caseId", "horizonDays", "include"],
+      "properties": { "caseId": { "type": "string" }, "horizonDays": { "type": "integer", "minimum": 1, "maximum": 180 }, "include": { "type": "array", "items": { "enum": ["bom", "inventory", "reservations", "purchase_orders", "customer_orders"] }, "uniqueItems": true } }
+    },
+    "getSupplyContextOutput": {
+      "type": "object", "additionalProperties": false, "required": ["entities", "facts", "truncated"],
+      "properties": { "entities": { "type": "array", "items": { "type": "object" }, "maxItems": 200 }, "facts": { "type": "array", "items": { "$ref": "#/$defs/sourceFact" } }, "truncated": { "type": "boolean" } }
+    },
+    "traceImpactInput": {
+      "type": "object", "additionalProperties": false, "required": ["caseId", "rootNodeId", "horizonDays", "maxNodes"],
+      "properties": { "caseId": { "type": "string" }, "rootNodeId": { "type": "string" }, "horizonDays": { "type": "integer", "minimum": 1, "maximum": 180 }, "maxNodes": { "type": "integer", "minimum": 1, "maximum": 100 }, "goalAware": { "type": "boolean", "default": true } }
+    },
+    "traceImpactOutput": {
+      "type": "object", "additionalProperties": false, "required": ["nodes", "edges", "metrics", "claimIds", "truncated"],
+      "properties": { "nodes": { "type": "array", "items": { "type": "object" } }, "edges": { "type": "array", "items": { "type": "object" } }, "metrics": { "type": "object" }, "claimIds": { "type": "array", "items": { "type": "string" } }, "truncated": { "type": "boolean" } }
+    },
+    "getEvidenceInput": {
+      "type": "object", "additionalProperties": false, "required": ["caseId"],
+      "properties": { "caseId": { "type": "string" }, "claimIds": { "type": "array", "items": { "type": "string" }, "maxItems": 25 }, "sourceIds": { "type": "array", "items": { "type": "string" }, "maxItems": 25 } },
+      "anyOf": [{ "required": ["claimIds"] }, { "required": ["sourceIds"] }]
+    },
+    "getEvidenceOutput": {
+      "type": "object", "additionalProperties": false, "required": ["claims", "sources", "conflicts"],
+      "properties": { "claims": { "type": "array", "items": { "type": "object" } }, "sources": { "type": "array", "items": { "$ref": "#/$defs/sourceFact" } }, "conflicts": { "type": "array", "items": { "type": "object" } } }
+    },
+    "scenarioSpec": {
+      "type": "object", "additionalProperties": false, "required": ["name", "kind", "moves"],
+      "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 100 }, "kind": { "enum": ["premium_freight", "reallocation", "hybrid", "custom"] }, "moves": { "type": "array", "items": { "type": "object" }, "minItems": 1, "maxItems": 20 }, "leadTimeDeltaDays": { "type": "integer", "minimum": -30, "maximum": 30 } }
+    },
+    "scenarioResult": {
+      "type": "object", "additionalProperties": false, "required": ["scenarioId", "spendUsd", "atRiskOrderCount", "marginImpactPoints", "constraintChecks", "provenance"],
+      "properties": { "scenarioId": { "type": "string" }, "spendUsd": { "type": "number", "minimum": 0 }, "atRiskOrderCount": { "type": "integer", "minimum": 0 }, "marginImpactPoints": { "type": "number" }, "constraintChecks": { "type": "array", "items": { "type": "object" } }, "provenance": { "type": "array", "items": { "type": "string" } } }
+    },
+    "simulateMitigationInput": {
+      "type": "object", "additionalProperties": false, "required": ["caseId", "expectedStateVersion", "scenario"],
+      "properties": { "caseId": { "type": "string" }, "expectedStateVersion": { "type": "integer", "minimum": 1 }, "scenario": { "$ref": "#/$defs/scenarioSpec" } }
+    },
+    "simulateMitigationOutput": { "$ref": "#/$defs/scenarioResult" },
+    "compareScenariosInput": {
+      "type": "object", "additionalProperties": false, "required": ["caseId", "scenarioIds"],
+      "properties": { "caseId": { "type": "string" }, "scenarioIds": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 10, "uniqueItems": true } }
+    },
+    "compareScenariosOutput": {
+      "type": "object", "additionalProperties": false, "required": ["results", "metricOrder", "constraintSnapshotHash"],
+      "properties": { "results": { "type": "array", "items": { "$ref": "#/$defs/scenarioResult" } }, "metricOrder": { "type": "array", "items": { "type": "string" } }, "constraintSnapshotHash": { "type": "string" } }
+    },
+    "saveCaseStateInput": {
+      "type": "object", "additionalProperties": false, "required": ["caseId", "expectedVersion", "updateId", "patch"],
+      "properties": { "caseId": { "type": "string" }, "expectedVersion": { "type": "integer", "minimum": 1 }, "updateId": { "type": "string" }, "patch": { "type": "object", "minProperties": 1 } }
+    },
+    "saveCaseStateOutput": {
+      "type": "object", "additionalProperties": false, "required": ["caseId", "previousVersion", "version", "changedFields"],
+      "properties": { "caseId": { "type": "string" }, "previousVersion": { "type": "integer" }, "version": { "type": "integer" }, "changedFields": { "type": "array", "items": { "type": "string" } } }
+    },
+    "previewActionInput": {
+      "type": "object", "additionalProperties": false, "required": ["caseId", "expectedStateVersion", "action"],
+      "properties": { "caseId": { "type": "string" }, "expectedStateVersion": { "type": "integer", "minimum": 1 }, "action": { "type": "object", "required": ["type", "parameters"], "properties": { "type": { "enum": ["inventory_reallocation", "freight_quote_request", "order_exception", "account_owner_memo"] }, "parameters": { "type": "object" } } } }
+    },
+    "previewActionOutput": {
+      "type": "object", "additionalProperties": false, "required": ["actionId", "diff", "expectedEffect", "costUsd", "risks", "approvalToken", "diffHash", "expiresAt"],
+      "properties": { "actionId": { "type": "string" }, "diff": { "type": "object" }, "expectedEffect": { "type": "object" }, "costUsd": { "type": "number", "minimum": 0 }, "risks": { "type": "array", "items": { "type": "string" } }, "approvalToken": { "type": "string" }, "diffHash": { "type": "string" }, "expiresAt": { "type": "string", "format": "date-time" } }
+    },
+    "commitApprovedActionInput": {
+      "type": "object", "additionalProperties": false, "required": ["caseId", "actionId", "approvalToken", "expectedStateVersion", "idempotencyKey"],
+      "properties": { "caseId": { "type": "string" }, "actionId": { "type": "string" }, "approvalToken": { "type": "string" }, "expectedStateVersion": { "type": "integer", "minimum": 1 }, "idempotencyKey": { "type": "string", "minLength": 8 } }
+    },
+    "commitApprovedActionOutput": {
+      "type": "object", "additionalProperties": false, "required": ["actionId", "status", "receiptId", "committedAt", "newStateVersion"],
+      "properties": { "actionId": { "type": "string" }, "status": { "const": "committed" }, "receiptId": { "type": "string" }, "committedAt": { "type": "string", "format": "date-time" }, "newStateVersion": { "type": "integer" } }
+    },
+    "exportDecisionBriefInput": {
+      "type": "object", "additionalProperties": false, "required": ["caseId", "expectedStateVersion", "format", "audience", "idempotencyKey"],
+      "properties": { "caseId": { "type": "string" }, "expectedStateVersion": { "type": "integer" }, "format": { "enum": ["markdown", "json"] }, "audience": { "enum": ["operations", "cfo", "coo", "account_owners"] }, "idempotencyKey": { "type": "string" } }
+    },
+    "exportDecisionBriefOutput": {
+      "type": "object", "additionalProperties": false, "required": ["artifactId", "format", "content", "sourceStateVersion", "createdAt"],
+      "properties": { "artifactId": { "type": "string" }, "format": { "enum": ["markdown", "json"] }, "content": {}, "sourceStateVersion": { "type": "integer" }, "createdAt": { "type": "string", "format": "date-time" } }
+    },
+    "renderInput": {
+      "type": "object", "additionalProperties": false, "required": ["caseId", "expectedStateVersion"],
+      "properties": { "caseId": { "type": "string" }, "expectedStateVersion": { "type": "integer", "minimum": 1 }, "focusId": { "type": "string" } }
+    },
+    "renderOutput": {
+      "type": "object", "additionalProperties": false, "required": ["caseId", "stateVersion", "surface", "viewModel"],
+      "properties": { "caseId": { "type": "string" }, "stateVersion": { "type": "integer" }, "surface": { "enum": ["inline_incident", "decision_canvas", "approval_card"] }, "viewModel": { "type": "object" } }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "files": [],
+  "references": [
+    { "path": "apps/mcp-server" },
+    { "path": "apps/widget" },
+    { "path": "packages/contracts" },
+    { "path": "packages/domain" },
+    { "path": "packages/data" },
+    { "path": "packages/case-state" },
+    { "path": "packages/recovery-scout" },
+    { "path": "packages/evals" }
+  ]
+}

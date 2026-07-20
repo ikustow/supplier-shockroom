@@ -1,0 +1,21 @@
+# Product source material is local-only.
+PRD/
+docs/
+# Dependencies and generated output.
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local configuration and databases.
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+
+# Tooling and OS files.
+.DS_Store
+.idea/
+.vscode/

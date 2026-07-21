@@ -9,7 +9,7 @@
     "caseId": { "type": "string", "pattern": "^case_[a-z0-9_]+$" },
     "version": { "type": "integer", "minimum": 1 },
     "incident": { "$ref": "#/$defs/incident" },
-    "goal": { "$ref": "#/$defs/goal" },
+    "goal": { "anyOf": [{ "$ref": "#/$defs/goal" }, { "type": "null" }] },
     "constraints": { "$ref": "#/$defs/constraints" },
     "graphSelection": { "$ref": "#/$defs/graphSelection" },
     "scenarios": { "type": "array", "items": { "$ref": "#/$defs/scenario" }, "maxItems": 10 },
@@ -45,7 +45,7 @@
     "constraints": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["budgetUsd", "protectedAccountIds", "approvedSuppliersOnly", "horizonDays", "mustKeepRunningSkuIds"],
+      "required": ["protectedAccountIds", "horizonDays", "mustKeepRunningSkuIds"],
       "properties": {
         "budgetUsd": { "type": "number", "minimum": 0 },
         "protectedAccountIds": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },

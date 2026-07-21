@@ -6,6 +6,7 @@
   "dependencies": {
     "@supplier-shockroom/contracts": "*",
     "@supplier-shockroom/data": "*",
-    "@supplier-shockroom/domain": "*"
+    "@supplier-shockroom/domain": "*",
+    "@supplier-shockroom/mcp-server": "*"
   }
 }

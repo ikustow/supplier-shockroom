@@ -1,0 +1,150 @@
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
+import {
+  disruptionEventDataSchema,
+  evidenceDataSchema,
+  getDisruptionEventInputSchema,
+  getEvidenceInputSchema,
+  getSupplyContextInputSchema,
+  impactDataSchema,
+  renderIncidentCardInputSchema,
+  saveCaseStateDataSchema,
+  saveCaseStateInputSchema,
+  supplyContextDataSchema,
+  toolEnvelopeOutputShape,
+  traceImpactInputSchema,
+} from "@supplier-shockroom/contracts";
+import type { ToolEnvelope } from "@supplier-shockroom/contracts";
+import { assistantInstructions } from "./assistant-instructions.js";
+import { INCIDENT_CARD_URI, incidentCardHtml } from "./incident-card.js";
+import { SupplierShockroomService } from "./service.js";
+
+const readAnnotations = { readOnlyHint: true, openWorldHint: false, destructiveHint: false, idempotentHint: true } as const;
+const stateAnnotations = { readOnlyHint: false, openWorldHint: false, destructiveHint: false, idempotentHint: true } as const;
+
+function asStructuredContent(value: unknown): Record<string, unknown> {
+  return value as Record<string, unknown>;
+}
+
+function toolResult<T>(envelope: ToolEnvelope<T>, successMessage: string): CallToolResult {
+  if (envelope.ok) return { structuredContent: asStructuredContent(envelope), content: [{ type: "text", text: successMessage }] };
+  return { isError: true, structuredContent: asStructuredContent(envelope), content: [{ type: "text", text: `${envelope.error.code}: ${envelope.error.message} Correlation ID: ${envelope.error.correlationId}` }] };
+}
+
+export function createMcpServer(service: SupplierShockroomService): McpServer {
+  const server = new McpServer(
+    { name: "supplier-shockroom", version: "0.2.0" },
+    { instructions: assistantInstructions },
+  );
+
+  server.registerTool(
+    "get_disruption_event",
+    {
+      title: "Get disruption event",
+      description: "Use this when a user mentions a supplier disruption, incident ID, delayed part, PO, or pasted supplier email and you need the authoritative event, conflicts, and first impact summary.",
+      inputSchema: getDisruptionEventInputSchema,
+      outputSchema: toolEnvelopeOutputShape(disruptionEventDataSchema),
+      annotations: readAnnotations,
+      _meta: { "openai/toolInvocation/invoking": "Resolving disruption…", "openai/toolInvocation/invoked": "Disruption resolved" },
+    },
+    async (input) => toolResult(service.getDisruptionEvent(input), "Resolved the disruption with source conflicts and bounded impact metrics."),
+  );
+
+  server.registerTool(
+    "get_supply_context",
+    {
+      title: "Get bounded supply context",
+      description: "Use this when an existing case needs a minimal scoped set of BOM, inventory, reservation, purchase-order, or customer-order facts.",
+      inputSchema: getSupplyContextInputSchema,
+      outputSchema: toolEnvelopeOutputShape(supplyContextDataSchema),
+      annotations: readAnnotations,
+      _meta: { "openai/toolInvocation/invoking": "Loading supply context…", "openai/toolInvocation/invoked": "Supply context ready" },
+    },
+    async (input) => toolResult(service.getSupplyContext(input), "Returned only the requested supply-context sections."),
+  );
+
+  server.registerTool(
+    "trace_impact",
+    {
+      title: "Trace disruption impact",
+      description: "Use this when you need a deterministic dependency path and bounded supplier-to-order graph for the active case.",
+      inputSchema: traceImpactInputSchema,
+      outputSchema: toolEnvelopeOutputShape(impactDataSchema),
+      annotations: readAnnotations,
+      _meta: { "openai/toolInvocation/invoking": "Tracing impact…", "openai/toolInvocation/invoked": "Impact traced" },
+    },
+    async (input) => toolResult(service.traceImpact(input), "Calculated a bounded dependency slice and summary."),
+  );
+
+  server.registerTool(
+    "get_evidence",
+    {
+      title: "Get evidence",
+      description: "Use this when a user asks why, requests a source, or needs timestamps, confidence, and conflicts for selected claims or source IDs.",
+      inputSchema: getEvidenceInputSchema,
+      outputSchema: toolEnvelopeOutputShape(evidenceDataSchema),
+      annotations: readAnnotations,
+      _meta: { "openai/toolInvocation/invoking": "Loading evidence…", "openai/toolInvocation/invoked": "Evidence ready" },
+    },
+    async (input) => toolResult(service.getEvidence(input), "Returned evidence with timestamps, confidence, and conflicts."),
+  );
+
+  server.registerTool(
+    "save_case_state",
+    {
+      title: "Save case state",
+      description: "Use this when the user explicitly changes the case goal, constraints, graph selection, scenarios, evidence selection, or approval state and you have the current state version.",
+      inputSchema: saveCaseStateInputSchema,
+      outputSchema: toolEnvelopeOutputShape(saveCaseStateDataSchema),
+      annotations: stateAnnotations,
+      _meta: { "openai/toolInvocation/invoking": "Saving case state…", "openai/toolInvocation/invoked": "Case state saved" },
+    },
+    async (input) => toolResult(service.saveCaseState(input), "Saved the explicit partial state update without replacing unrelated fields."),
+  );
+
+  registerAppResource(
+    server,
+    "Supplier Shockroom incident card",
+    INCIDENT_CARD_URI,
+    {
+      description: "Compact grounded summary for the active supplier disruption.",
+      _meta: {
+        ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } },
+        "openai/widgetDescription": "Shows the resolved disruption, ETA conflict, four key impact metrics, one uncertainty, and two conversation follow-ups.",
+      },
+    },
+    async () => ({
+      contents: [{
+        uri: INCIDENT_CARD_URI,
+        mimeType: RESOURCE_MIME_TYPE,
+        text: incidentCardHtml,
+        _meta: {
+          ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } },
+          "openai/widgetDescription": "Shows the resolved disruption, ETA conflict, four key impact metrics, one uncertainty, and two conversation follow-ups.",
+        },
+      }],
+    }),
+  );
+
+  registerAppTool(
+    server,
+    "render_incident_card",
+    {
+      title: "Show incident card",
+      description: "Use this after get_disruption_event when a compact inline visual summary will help the user choose between inspecting the dependency chain and setting priorities.",
+      inputSchema: renderIncidentCardInputSchema,
+      outputSchema: toolEnvelopeOutputShape(disruptionEventDataSchema),
+      annotations: readAnnotations,
+      _meta: {
+        ui: { resourceUri: INCIDENT_CARD_URI, visibility: ["model"] },
+        "openai/outputTemplate": INCIDENT_CARD_URI,
+        "openai/toolInvocation/invoking": "Preparing incident card…",
+        "openai/toolInvocation/invoked": "Incident card ready",
+      },
+    },
+    async (input) => toolResult(service.renderIncidentCard(input), "Rendered the current incident summary."),
+  );
+
+  return server;
+}

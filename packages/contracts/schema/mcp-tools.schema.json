@@ -35,7 +35,8 @@
     },
     "getDisruptionEventInput": {
       "type": "object", "additionalProperties": false, "minProperties": 1,
-      "properties": { "incidentId": { "type": "string" }, "supplierName": { "type": "string" }, "partId": { "type": "string" } }
+      "properties": { "incidentId": { "type": "string" }, "query": { "type": "string", "minLength": 3, "maxLength": 2000 }, "supplierEmail": { "type": "string", "minLength": 10, "maxLength": 20000 } },
+      "anyOf": [{ "required": ["incidentId"] }, { "required": ["query"] }, { "required": ["supplierEmail"] }]
     },
     "getDisruptionEventOutput": {
       "type": "object", "additionalProperties": false, "required": ["incident", "facts", "conflicts"],
@@ -50,7 +51,7 @@
       "properties": { "entities": { "type": "array", "items": { "type": "object" }, "maxItems": 200 }, "facts": { "type": "array", "items": { "$ref": "#/$defs/sourceFact" } }, "truncated": { "type": "boolean" } }
     },
     "traceImpactInput": {
-      "type": "object", "additionalProperties": false, "required": ["caseId", "rootNodeId", "horizonDays", "maxNodes"],
+      "type": "object", "additionalProperties": false, "required": ["caseId"],
       "properties": { "caseId": { "type": "string" }, "rootNodeId": { "type": "string" }, "horizonDays": { "type": "integer", "minimum": 1, "maximum": 180 }, "maxNodes": { "type": "integer", "minimum": 1, "maximum": 100 }, "goalAware": { "type": "boolean", "default": true } }
     },
     "traceImpactOutput": {

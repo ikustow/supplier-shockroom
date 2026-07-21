@@ -2,5 +2,20 @@
   "name": "@supplier-shockroom/mcp-server",
   "version": "0.0.0",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": "./dist/index.js",
+  "scripts": {
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.7.4",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@supplier-shockroom/case-state": "*",
+    "@supplier-shockroom/contracts": "*",
+    "@supplier-shockroom/data": "*",
+    "@supplier-shockroom/domain": "*",
+    "zod": "^4.4.3"
+  }
 }

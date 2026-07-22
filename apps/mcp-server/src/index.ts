@@ -7,6 +7,7 @@ export * from "./incident-card.js";
 export * from "./logger.js";
 export * from "./mcp.js";
 export * from "./service.js";
+export { DECISION_CANVAS_URI } from "@supplier-shockroom/widget";
 
 const invokedPath = process.argv[1];
 if (invokedPath && import.meta.url === pathToFileURL(invokedPath).href) {

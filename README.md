@@ -2,7 +2,7 @@
 
 ChatGPT-native workspace for investigating a seeded supplier disruption, comparing deterministic recovery scenarios, and committing only explicitly approved actions.
 
-The project is currently at **M2 implementation complete**: the Phase 1 deterministic core is exposed through a local MCP Streamable HTTP server with bounded read tools, versioned CaseState, typed errors, correlated logs, assistant instructions, and an MCP Apps inline incident resource. Protocol-level host validation passes; final ChatGPT Developer Mode verification requires a public HTTPS tunnel.
+The project is currently at **M3 implementation complete**: the deterministic core and versioned CaseState are exposed through MCP, with a React inline incident card and fullscreen-capable shared decision canvas. Conversation constraint updates refresh the mounted view; graph selection persists optimistically, recovers from stale versions, loads evidence, and becomes context for the next turn. Protocol and browser-level validation pass; final ChatGPT Developer Mode verification requires a public HTTPS tunnel.
 
 ## Commands
 
@@ -11,14 +11,15 @@ npm install
 npm run check
 npm run demo:reset
 npm run dev:mcp
+npm run build:widget
 ```
 
 The MCP endpoint is `http://127.0.0.1:8787/mcp`. Run `npm run inspect:mcp` in a second terminal, or expose port 8787 through an HTTPS tunnel and register the `/mcp` URL as a developer-mode ChatGPT app.
 
 ## Repository map
 
-- `apps/mcp-server` — MCP endpoint and widget resources (Phase 2)
-- `apps/widget` — React inline/fullscreen UI (Phase 3)
+- `apps/mcp-server` — MCP endpoint, state synchronization, and widget resources (Phases 2–3)
+- `apps/widget` — self-contained React inline/fullscreen bundles (Phase 3)
 - `packages/contracts` — shared schemas and types
 - `packages/domain` — deterministic graph and simulation logic (Phase 1)
 - `packages/data` — SQLite repositories, migrations, and seeds (Phase 1)

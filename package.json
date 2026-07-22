@@ -11,10 +11,12 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "tsc -b",
+    "build": "tsc -b && npm run build:widget",
+    "build:widget": "npm run build:assets -w @supplier-shockroom/widget",
     "clean": "tsc -b --clean",
     "lint": "eslint .",
     "typecheck": "tsc -b --pretty false",
+    "pretest": "npm run build:widget",
     "test": "vitest run --passWithNoTests",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "demo:reset": "npm run build && node scripts/reset-demo.mjs",

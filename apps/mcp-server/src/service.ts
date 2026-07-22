@@ -3,6 +3,7 @@ import type { ZodType } from "zod";
 import { ZodError } from "zod";
 import type {
   DisruptionEventData,
+  DecisionCanvasData,
   ErrorCode,
   EvidenceData,
   GetDisruptionEventInput,
@@ -10,6 +11,7 @@ import type {
   GetSupplyContextInput,
   ImpactData,
   RenderIncidentCardInput,
+  RenderDecisionCanvasInput,
   SaveCaseStateData,
   SaveCaseStateInput,
   SupplyContextData,
@@ -21,6 +23,7 @@ import {
   getEvidenceInputSchema,
   getSupplyContextInputSchema,
   renderIncidentCardInputSchema,
+  renderDecisionCanvasInputSchema,
   saveCaseStateInputSchema,
   traceImpactInputSchema,
 } from "@supplier-shockroom/contracts";
@@ -217,6 +220,37 @@ export class SupplierShockroomService {
       const event = this.getDisruptionEvent({ incidentId: state.incident.incidentId }, context);
       if (!event.ok) throw new ToolServiceError(event.error.code, event.error.message, event.error.retryable, event.error.details);
       return { caseId: state.caseId, data: event.data };
+    }, context);
+  }
+
+  public renderDecisionCanvas(raw: unknown, context?: RequestContext): ToolEnvelope<DecisionCanvasData> {
+    return this.execute("render_decision_canvas", raw, renderDecisionCanvasInputSchema, (input: RenderDecisionCanvasInput) => {
+      const { state, dataset } = this.caseDataset(input.caseId);
+      if (state.version !== input.expectedStateVersion) throw new ToolServiceError("STALE_STATE", `Expected CaseState version ${input.expectedStateVersion}, current version is ${state.version}.`, false, { expectedVersion: input.expectedStateVersion, currentVersion: state.version });
+      const graphResult = this.traceImpact({ caseId: state.caseId, rootNodeId: input.rootNodeId ?? state.graphSelection.rootNodeId ?? state.incident.supplierId, horizonDays: state.constraints.horizonDays, maxNodes: input.maxNodes, goalAware: true }, context);
+      if (!graphResult.ok) throw new ToolServiceError(graphResult.error.code, graphResult.error.message, graphResult.error.retryable, graphResult.error.details);
+      const selectedClaimIds = state.evidenceSelection.claimIds.length > 0 ? state.evidenceSelection.claimIds : ["CLM-ETA-CONFLICT"];
+      const evidenceResult = this.getEvidence({ caseId: state.caseId, claimIds: selectedClaimIds }, context);
+      if (!evidenceResult.ok) throw new ToolServiceError(evidenceResult.error.code, evidenceResult.error.message, evidenceResult.error.retryable, evidenceResult.error.details);
+
+      const forecasts = new Map(forecastIncidentStockouts(dataset).map((forecast) => [forecast.skuId, forecast]));
+      const orders = new Map(dataset.customerOrders.map((order) => [order.orderId, order]));
+      const accounts = new Map(dataset.accounts.map((account) => [account.accountId, account]));
+      const nodeRisks = graphResult.data.nodes.map((node) => {
+        const nodeId = String(node.nodeId);
+        const kind = String(node.kind);
+        if (kind === "supplier" || kind === "part") return { nodeId, level: "warning" as const, label: "ETA source conflict" };
+        if (kind === "sku" && forecasts.get(nodeId)?.firstStockoutAt) return { nodeId, level: "critical" as const, label: `Shortage ${forecasts.get(nodeId)?.firstStockoutAt}` };
+        if (kind === "order") {
+          const order = orders.get(nodeId);
+          const protectedAccount = order ? state.constraints.protectedAccountIds.includes(order.accountId) : false;
+          if (protectedAccount) return { nodeId, level: "protected" as const, label: "Protected-account order" };
+          if (order && accounts.get(order.accountId)?.strategic) return { nodeId, level: "critical" as const, label: "Strategic order at risk" };
+        }
+        return { nodeId, level: "normal" as const, label: "Active dependency" };
+      });
+      const selectionClaims = Object.fromEntries(graphResult.data.nodes.map((node) => [String(node.nodeId), [String(node.kind) === "supplier" || String(node.kind) === "part" ? "CLM-ETA-CONFLICT" : "CLM-BRNO-USABLE"]]));
+      return { caseId: state.caseId, data: { caseId: state.caseId, stateVersion: state.version, state, graph: graphResult.data, evidence: evidenceResult.data, nodeRisks, selectionClaims } };
     }, context);
   }
 }

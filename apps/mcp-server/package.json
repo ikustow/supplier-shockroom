@@ -16,6 +16,7 @@
     "@supplier-shockroom/contracts": "*",
     "@supplier-shockroom/data": "*",
     "@supplier-shockroom/domain": "*",
+    "@supplier-shockroom/widget": "*",
     "zod": "^4.4.3"
   }
 }

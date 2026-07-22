@@ -2,6 +2,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import {
+  decisionCanvasDataSchema,
   disruptionEventDataSchema,
   evidenceDataSchema,
   getDisruptionEventInputSchema,
@@ -9,12 +10,14 @@ import {
   getSupplyContextInputSchema,
   impactDataSchema,
   renderIncidentCardInputSchema,
+  renderDecisionCanvasInputSchema,
   saveCaseStateDataSchema,
   saveCaseStateInputSchema,
   supplyContextDataSchema,
   toolEnvelopeOutputShape,
   traceImpactInputSchema,
 } from "@supplier-shockroom/contracts";
+import { DECISION_CANVAS_URI, readWidgetHtml } from "@supplier-shockroom/widget";
 import type { ToolEnvelope } from "@supplier-shockroom/contracts";
 import { assistantInstructions } from "./assistant-instructions.js";
 import { INCIDENT_CARD_URI, incidentCardHtml } from "./incident-card.js";
@@ -34,7 +37,7 @@ function toolResult<T>(envelope: ToolEnvelope<T>, successMessage: string): CallT
 
 export function createMcpServer(service: SupplierShockroomService): McpServer {
   const server = new McpServer(
-    { name: "supplier-shockroom", version: "0.2.0" },
+    { name: "supplier-shockroom", version: "0.3.0" },
     { instructions: assistantInstructions },
   );
 
@@ -127,6 +130,20 @@ export function createMcpServer(service: SupplierShockroomService): McpServer {
     }),
   );
 
+  registerAppResource(
+    server,
+    "Supplier Shockroom decision canvas",
+    DECISION_CANVAS_URI,
+    {
+      description: "Responsive dependency and evidence canvas for the active case.",
+      _meta: {
+        ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } },
+        "openai/widgetDescription": "Shows the current decision brief, bounded dependency slice, risk labels, selected path, and evidence. Selection is synchronized with CaseState and the conversation.",
+      },
+    },
+    async () => ({ contents: [{ uri: DECISION_CANVAS_URI, mimeType: RESOURCE_MIME_TYPE, text: readWidgetHtml("decision-canvas"), _meta: { ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } }, "openai/widgetDescription": "Shows the current decision brief, bounded dependency slice, risk labels, selected path, and evidence. Selection is synchronized with CaseState and the conversation." } }] }),
+  );
+
   registerAppTool(
     server,
     "render_incident_card",
@@ -144,6 +161,25 @@ export function createMcpServer(service: SupplierShockroomService): McpServer {
       },
     },
     async (input) => toolResult(service.renderIncidentCard(input), "Rendered the current incident summary."),
+  );
+
+  registerAppTool(
+    server,
+    "render_decision_canvas",
+    {
+      title: "Show decision canvas",
+      description: "Use this after trace_impact when the user wants to inspect the active dependency path, select a node, or verify evidence in an interactive fullscreen-capable canvas.",
+      inputSchema: renderDecisionCanvasInputSchema,
+      outputSchema: toolEnvelopeOutputShape(decisionCanvasDataSchema),
+      annotations: readAnnotations,
+      _meta: {
+        ui: { resourceUri: DECISION_CANVAS_URI, visibility: ["model", "app"] },
+        "openai/outputTemplate": DECISION_CANVAS_URI,
+        "openai/toolInvocation/invoking": "Preparing decision canvas…",
+        "openai/toolInvocation/invoked": "Decision canvas ready",
+      },
+    },
+    async (input) => toolResult(service.renderDecisionCanvas(input), "Rendered the current decision brief, active dependency slice, and grounded evidence."),
   );
 
   return server;

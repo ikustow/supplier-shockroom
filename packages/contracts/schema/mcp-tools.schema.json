@@ -124,6 +124,31 @@
       "type": "object", "additionalProperties": false, "required": ["caseId", "expectedStateVersion"],
       "properties": { "caseId": { "type": "string" }, "expectedStateVersion": { "type": "integer", "minimum": 1 }, "focusId": { "type": "string" } }
     },
+    "renderDecisionCanvasInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "expectedStateVersion"],
+      "properties": {
+        "caseId": { "type": "string", "minLength": 1 },
+        "expectedStateVersion": { "type": "integer", "minimum": 1 },
+        "rootNodeId": { "type": "string", "minLength": 1 },
+        "maxNodes": { "type": "integer", "minimum": 4, "maximum": 40, "default": 24 }
+      }
+    },
+    "renderDecisionCanvasOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "stateVersion", "state", "graph", "evidence", "nodeRisks", "selectionClaims"],
+      "properties": {
+        "caseId": { "type": "string" },
+        "stateVersion": { "type": "integer", "minimum": 1 },
+        "state": { "type": "object" },
+        "graph": { "type": "object" },
+        "evidence": { "type": "object" },
+        "nodeRisks": { "type": "array", "items": { "type": "object" } },
+        "selectionClaims": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } }
+      }
+    },
     "renderOutput": {
       "type": "object", "additionalProperties": false, "required": ["caseId", "stateVersion", "surface", "viewModel"],
       "properties": { "caseId": { "type": "string" }, "stateVersion": { "type": "integer" }, "surface": { "enum": ["inline_incident", "decision_canvas", "approval_card"] }, "viewModel": { "type": "object" } }

@@ -6,6 +6,7 @@
     { "path": "../../packages/contracts" },
     { "path": "../../packages/domain" },
     { "path": "../../packages/data" },
-    { "path": "../../packages/case-state" }
+    { "path": "../../packages/case-state" },
+    { "path": "../widget" }
   ]
 }

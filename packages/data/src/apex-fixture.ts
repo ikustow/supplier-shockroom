@@ -122,4 +122,10 @@ export const apexScenarios: ScenarioSpec[] = [
   { scenarioId: "SCN-PREMIUM", name: "Premium freight", kind: "premium_freight", leadTimeDeltaDays: 0, actions: [{ type: "premium_freight", poId: "PO-1842", supplierId: "SUP-APEX", quantity: 1440, unitCostUsd: 110, fixedCostUsd: 5000, availableAt: "2026-07-25" }] },
   { scenarioId: "SCN-REALLOC", name: "Reallocation", kind: "reallocation", leadTimeDeltaDays: 0, actions: [{ type: "reallocation", lotId: "LOT-C-BRNO", quantity: 600, coordinationCostUsd: 18000, availableAt: "2026-07-21" }] },
   { scenarioId: "SCN-HYBRID", name: "Hybrid", kind: "hybrid", leadTimeDeltaDays: 0, actions: [{ type: "reallocation", lotId: "LOT-C-BRNO", quantity: 600, coordinationCostUsd: 18000, availableAt: "2026-07-21" }, { type: "premium_freight", poId: "PO-1842", supplierId: "SUP-APEX", quantity: 720, unitCostUsd: 110, fixedCostUsd: 5000, availableAt: "2026-08-04" }] },
-].map((scenario) => scenarioSpecSchema.parse(scenario));
+].map((scenario) => scenarioSpecSchema.parse({
+  ...scenario,
+  constraintsSnapshot: apexConstraints,
+  assumptions: scenario.kind === "reallocation"
+    ? ["The internal pilot reservation can be released after explicit approval."]
+    : ["Premium capacity is available at the quoted unit cost.", "Supplier arrival dates remain uncertain."],
+}));

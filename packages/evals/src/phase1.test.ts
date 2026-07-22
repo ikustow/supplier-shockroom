@@ -134,7 +134,7 @@ describe("simulation invariants", () => {
     const { database, dataset } = seeded();
     const context = buildSimulationContext(dataset, apexConstraints, APEX_AS_OF);
     fc.assert(fc.property(fc.integer({ min: 0, max: 120 }), fc.integer({ min: 0, max: 10000 }), (unitCostUsd, fixedCostUsd) => {
-      const scenario = scenarioSpecSchema.parse({ scenarioId: "PROP-SPEND", name: "Property", kind: "custom", leadTimeDeltaDays: 0, actions: [{ type: "premium_freight", poId: "PO-1842", supplierId: "SUP-APEX", quantity: 100, unitCostUsd, fixedCostUsd, availableAt: "2026-07-25" }] });
+      const scenario = scenarioSpecSchema.parse({ scenarioId: "PROP-SPEND", name: "Property", kind: "custom", constraintsSnapshot: apexConstraints, assumptions: [], leadTimeDeltaDays: 0, actions: [{ type: "premium_freight", poId: "PO-1842", supplierId: "SUP-APEX", quantity: 100, unitCostUsd, fixedCostUsd, availableAt: "2026-07-25" }] });
       expect(simulateMitigation(scenario, context).spendUsd).toBeGreaterThanOrEqual(0);
     }), { numRuns: 50 });
     database.close();
@@ -144,7 +144,7 @@ describe("simulation invariants", () => {
     const { database, dataset } = seeded();
     const context = buildSimulationContext(dataset, apexConstraints, APEX_AS_OF);
     fc.assert(fc.property(fc.integer({ min: 2401, max: 10000 }), (quantity) => {
-      const scenario: ScenarioSpec = scenarioSpecSchema.parse({ scenarioId: "PROP-STOCK", name: "Over allocation", kind: "custom", leadTimeDeltaDays: 0, actions: [{ type: "premium_freight", poId: "PO-1842", supplierId: "SUP-APEX", quantity, unitCostUsd: 1, fixedCostUsd: 0, availableAt: "2026-07-25" }] });
+      const scenario: ScenarioSpec = scenarioSpecSchema.parse({ scenarioId: "PROP-STOCK", name: "Over allocation", kind: "custom", constraintsSnapshot: apexConstraints, assumptions: [], leadTimeDeltaDays: 0, actions: [{ type: "premium_freight", poId: "PO-1842", supplierId: "SUP-APEX", quantity, unitCostUsd: 1, fixedCostUsd: 0, availableAt: "2026-07-25" }] });
       const result = simulateMitigation(scenario, context);
       expect(result.constraintChecks.find(({ constraint }) => constraint === "stock_conservation")?.passed).toBe(false);
       expect(result.protectedOrderIds).toHaveLength(12);
@@ -157,7 +157,7 @@ describe("simulation invariants", () => {
     const { database, dataset } = seeded();
     const context = buildSimulationContext(dataset, apexConstraints, APEX_AS_OF);
     context.purchaseOrders.push({ poId: "PO-ROGUE", supplierId: "SUP-ROGUE", quantity: 2000, sourceId: "SRC-PO-ROGUE" });
-    const rogue = scenarioSpecSchema.parse({ scenarioId: "SCN-ROGUE", name: "Rogue", kind: "custom", leadTimeDeltaDays: 0, actions: [{ type: "premium_freight", poId: "PO-ROGUE", supplierId: "SUP-ROGUE", quantity: 1440, unitCostUsd: 1, fixedCostUsd: 0, availableAt: "2026-07-21" }] });
+    const rogue = scenarioSpecSchema.parse({ scenarioId: "SCN-ROGUE", name: "Rogue", kind: "custom", constraintsSnapshot: apexConstraints, assumptions: [], leadTimeDeltaDays: 0, actions: [{ type: "premium_freight", poId: "PO-ROGUE", supplierId: "SUP-ROGUE", quantity: 1440, unitCostUsd: 1, fixedCostUsd: 0, availableAt: "2026-07-21" }] });
     const result = simulateMitigation(rogue, context);
     expect(result.constraintChecks.find(({ constraint }) => constraint === "approved_suppliers")?.passed).toBe(false);
     expect(result.feasible).toBe(false);

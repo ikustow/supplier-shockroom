@@ -16,8 +16,16 @@ import {
   supplyContextDataSchema,
   toolEnvelopeOutputShape,
   traceImpactInputSchema,
+  draftScenarioInputSchema, draftScenarioDataSchema,
+  simulateMitigationInputSchema, simulateMitigationDataSchema,
+  compareScenariosInputSchema, compareScenariosDataSchema,
+  previewActionInputSchema, previewActionDataSchema,
+  commitApprovedActionInputSchema, commitApprovedActionDataSchema,
+  rejectActionInputSchema, rejectActionDataSchema,
+  renderApprovalCardInputSchema,
+  exportDecisionBriefInputSchema, exportDecisionBriefDataSchema,
 } from "@supplier-shockroom/contracts";
-import { DECISION_CANVAS_URI, readWidgetHtml } from "@supplier-shockroom/widget";
+import { APPROVAL_CARD_URI, DECISION_CANVAS_URI, readWidgetHtml } from "@supplier-shockroom/widget";
 import type { ToolEnvelope } from "@supplier-shockroom/contracts";
 import { assistantInstructions } from "./assistant-instructions.js";
 import { INCIDENT_CARD_URI, incidentCardHtml } from "./incident-card.js";
@@ -25,6 +33,7 @@ import { SupplierShockroomService } from "./service.js";
 
 const readAnnotations = { readOnlyHint: true, openWorldHint: false, destructiveHint: false, idempotentHint: true } as const;
 const stateAnnotations = { readOnlyHint: false, openWorldHint: false, destructiveHint: false, idempotentHint: true } as const;
+const commitAnnotations = { readOnlyHint: false, openWorldHint: true, destructiveHint: true, idempotentHint: true } as const;
 
 function asStructuredContent(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
@@ -37,7 +46,7 @@ function toolResult<T>(envelope: ToolEnvelope<T>, successMessage: string): CallT
 
 export function createMcpServer(service: SupplierShockroomService): McpServer {
   const server = new McpServer(
-    { name: "supplier-shockroom", version: "0.3.0" },
+    { name: "supplier-shockroom", version: "0.4.0" },
     { instructions: assistantInstructions },
   );
 
@@ -106,6 +115,14 @@ export function createMcpServer(service: SupplierShockroomService): McpServer {
     async (input) => toolResult(service.saveCaseState(input), "Saved the explicit partial state update without replacing unrelated fields."),
   );
 
+  server.registerTool("draft_scenario", { title: "Draft mitigation scenario", description: "Translate one explicit natural-language recovery idea into a validated ScenarioSpec under the current conversation constraints. Ask for clarification when the mechanism is ambiguous.", inputSchema: draftScenarioInputSchema, outputSchema: toolEnvelopeOutputShape(draftScenarioDataSchema), annotations: readAnnotations }, async (input) => toolResult(service.draftScenario(input), "Drafted a scenario against the current constraints."));
+  server.registerTool("simulate_mitigation", { title: "Simulate mitigation", description: "Compute and persist one explicit mitigation scenario, including constraint checks, provenance, and optional lead-time sensitivity. This does not execute a business action.", inputSchema: simulateMitigationInputSchema, outputSchema: toolEnvelopeOutputShape(simulateMitigationDataSchema), annotations: stateAnnotations }, async (input) => toolResult(service.simulateMitigation(input), "Simulated and versioned the mitigation scenario."));
+  server.registerTool("compare_scenarios", { title: "Compare mitigation scenarios", description: "Compare two to five current scenario versions on the same spend, risk, margin, feasibility, assumptions, and sensitivity basis.", inputSchema: compareScenariosInputSchema, outputSchema: toolEnvelopeOutputShape(compareScenariosDataSchema), annotations: readAnnotations }, async (input) => toolResult(service.compareScenarios(input), "Compared the requested scenarios using current conversation constraints."));
+  server.registerTool("preview_action", { title: "Preview one business action", description: "Create a non-executing, exact proposed diff for one action. Always preview before requesting approval; a preview does not mutate business data.", inputSchema: previewActionInputSchema, outputSchema: toolEnvelopeOutputShape(previewActionDataSchema), annotations: readAnnotations }, async (input) => toolResult(service.previewAction(input), "Prepared one exact action preview; no business change was applied."));
+  registerAppTool(server, "commit_approved_action", { title: "Commit approved action", description: "Commit exactly one previously previewed action only after the user confirms the current diff. Never call from inferred intent or combine multiple side effects.", inputSchema: commitApprovedActionInputSchema, outputSchema: toolEnvelopeOutputShape(commitApprovedActionDataSchema), annotations: commitAnnotations, _meta: { ui: { visibility: ["model", "app"] }, "openai/toolInvocation/invoking": "Applying approved action…", "openai/toolInvocation/invoked": "Approved action applied" } }, async (input) => toolResult(service.commitApprovedAction(input), "Committed the exact approved action and recorded its receipt."));
+  registerAppTool(server, "reject_action", { title: "Reject action preview", description: "Reject one current action preview without applying its proposed business change.", inputSchema: rejectActionInputSchema, outputSchema: toolEnvelopeOutputShape(rejectActionDataSchema), annotations: stateAnnotations, _meta: { ui: { visibility: ["model", "app"] } } }, async (input) => toolResult(service.rejectAction(input), "Rejected the action preview without applying its diff."));
+  server.registerTool("export_decision_brief", { title: "Export decision brief", description: "Create a versioned operations brief, executive brief, or customer-risk memo from the agreed CaseState, chosen scenario, evidence, committed actions, and open risks.", inputSchema: exportDecisionBriefInputSchema, outputSchema: toolEnvelopeOutputShape(exportDecisionBriefDataSchema), annotations: stateAnnotations }, async (input) => toolResult(service.exportDecisionBrief(input), "Created the decision artifact from the agreed case state."));
+
   registerAppResource(
     server,
     "Supplier Shockroom incident card",
@@ -129,6 +146,8 @@ export function createMcpServer(service: SupplierShockroomService): McpServer {
       }],
     }),
   );
+
+  registerAppResource(server, "Supplier Shockroom approval card", APPROVAL_CARD_URI, { description: "Exact diff and controls for approving, editing, or rejecting one side effect.", _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } }, "openai/widgetDescription": "Shows one approval-bound action, its exact before/after diff, cost, risks, expiry, and approve/edit/reject controls." } }, async () => ({ contents: [{ uri: APPROVAL_CARD_URI, mimeType: RESOURCE_MIME_TYPE, text: readWidgetHtml("approval-card"), _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [] } }, "openai/widgetDescription": "Shows one approval-bound action, its exact before/after diff, cost, risks, expiry, and approve/edit/reject controls." } }] }));
 
   registerAppResource(
     server,
@@ -162,6 +181,8 @@ export function createMcpServer(service: SupplierShockroomService): McpServer {
     },
     async (input) => toolResult(service.renderIncidentCard(input), "Rendered the current incident summary."),
   );
+
+  registerAppTool(server, "render_approval_card", { title: "Show action approval", description: "Use immediately after preview_action to show the exact one-action diff and let the user approve, request an edit, or reject it.", inputSchema: renderApprovalCardInputSchema, outputSchema: toolEnvelopeOutputShape(previewActionDataSchema), annotations: readAnnotations, _meta: { ui: { resourceUri: APPROVAL_CARD_URI, visibility: ["model"] }, "openai/outputTemplate": APPROVAL_CARD_URI, "openai/toolInvocation/invoking": "Preparing approval preview…", "openai/toolInvocation/invoked": "Approval preview ready" } }, async (input) => toolResult(service.renderApprovalCard(input), "Rendered the exact action preview for a separate approval decision."));
 
   registerAppTool(
     server,

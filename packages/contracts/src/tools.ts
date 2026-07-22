@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { caseStatePatchSchema, caseStateSchema } from "./case-state.js";
+import { compareScenariosDataSchema } from "./workflow.js";
 
 const id = z.string().min(1);
 const toolMetaSchema = z.object({ correlationId: id, traceId: id, caseId: id.nullable(), durationMs: z.number().nonnegative() });
@@ -50,6 +51,8 @@ export const decisionCanvasDataSchema = z.object({
   evidence: evidenceDataSchema,
   nodeRisks: z.array(z.object({ nodeId: id, level: z.enum(["critical", "warning", "protected", "normal"]), label: z.string().min(1) })),
   selectionClaims: z.record(z.string(), z.array(id)),
+  scenarioComparison: compareScenariosDataSchema.nullable(),
+  scenarioNotice: z.string().nullable(),
 });
 
 export function toolEnvelopeSchema<T extends z.ZodType>(dataSchema: T) {

@@ -146,10 +146,10 @@ describe("MCP HTTP and inline resource", () => {
       return response.json() as Promise<{ result: Record<string, unknown> }>;
     };
     const initialized = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "phase2-test", version: "1.0.0" } }, 1);
-    expect(initialized.result.serverInfo).toMatchObject({ name: "supplier-shockroom", version: "0.3.0" });
+    expect(initialized.result.serverInfo).toMatchObject({ name: "supplier-shockroom", version: "0.4.0" });
     const listed = await rpc("tools/list", {}, 2);
     const tools = listed.result.tools as Array<{ name: string; annotations: Record<string, unknown>; _meta?: Record<string, unknown> }>;
-    expect(tools.map(({ name }) => name).sort()).toEqual(["get_disruption_event", "get_evidence", "get_supply_context", "render_decision_canvas", "render_incident_card", "save_case_state", "trace_impact"]);
+    expect(tools.map(({ name }) => name).sort()).toEqual(["commit_approved_action", "compare_scenarios", "draft_scenario", "export_decision_brief", "get_disruption_event", "get_evidence", "get_supply_context", "preview_action", "reject_action", "render_approval_card", "render_decision_canvas", "render_incident_card", "save_case_state", "simulate_mitigation", "trace_impact"]);
     expect(tools.every(({ annotations }) => typeof annotations.readOnlyHint === "boolean" && typeof annotations.destructiveHint === "boolean" && typeof annotations.openWorldHint === "boolean")).toBe(true);
     expect(tools.find(({ name }) => name === "render_incident_card")?._meta).toMatchObject({ ui: { resourceUri: INCIDENT_CARD_URI } });
     const called = await rpc("tools/call", { name: "get_disruption_event", arguments: { query: "Apex MCU-47 delay" } }, 3);

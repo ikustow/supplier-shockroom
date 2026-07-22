@@ -22,6 +22,8 @@ export const scenarioSpecSchema = z.object({
   name: z.string().min(1),
   kind: z.enum(["premium_freight", "reallocation", "hybrid", "custom"]),
   actions: z.array(scenarioActionSchema).min(1).max(20),
+  constraintsSnapshot: constraintsSchema,
+  assumptions: z.array(z.string().min(1).max(500)).max(10),
   leadTimeDeltaDays: z.number().int().min(-30).max(30).default(0),
 });
 

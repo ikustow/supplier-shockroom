@@ -40,7 +40,8 @@ const deleteOrder = [
 export function resetDemoData(database: DatabaseSync): void {
   database.exec("BEGIN IMMEDIATE");
   try {
-    const stateTables = database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('case_state_updates', 'case_states')").all().map((row) => String(row.name));
+    const stateTables = database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('decision_artifacts', 'workflow_audit', 'action_commits', 'action_previews', 'scenario_versions', 'case_state_updates', 'case_states')").all().map((row) => String(row.name));
+    for (const table of ["decision_artifacts", "workflow_audit", "action_commits", "action_previews", "scenario_versions"]) if (stateTables.includes(table)) database.exec(`DELETE FROM ${table}`);
     if (stateTables.includes("case_state_updates")) database.exec("DELETE FROM case_state_updates");
     if (stateTables.includes("case_states")) database.exec("DELETE FROM case_states");
     for (const table of deleteOrder) database.exec(`DELETE FROM ${table}`);

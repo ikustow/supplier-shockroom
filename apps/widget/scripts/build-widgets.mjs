@@ -4,6 +4,7 @@ import { build } from "esbuild";
 const entries = [
   ["src/inline-entry.tsx", "dist/incident-card.html", "Supplier disruption"],
   ["src/canvas-entry.tsx", "dist/decision-canvas.html", "Supplier Shockroom decision canvas"],
+  ["src/approval-entry.tsx", "dist/approval-card.html", "Supplier Shockroom approval"],
 ];
 
 await mkdir(new URL("../dist/", import.meta.url), { recursive: true });

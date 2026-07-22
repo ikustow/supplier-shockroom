@@ -68,21 +68,21 @@
       "properties": { "claims": { "type": "array", "items": { "type": "object" } }, "sources": { "type": "array", "items": { "$ref": "#/$defs/sourceFact" } }, "conflicts": { "type": "array", "items": { "type": "object" } } }
     },
     "scenarioSpec": {
-      "type": "object", "additionalProperties": false, "required": ["name", "kind", "moves"],
-      "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 100 }, "kind": { "enum": ["premium_freight", "reallocation", "hybrid", "custom"] }, "moves": { "type": "array", "items": { "type": "object" }, "minItems": 1, "maxItems": 20 }, "leadTimeDeltaDays": { "type": "integer", "minimum": -30, "maximum": 30 } }
+      "type": "object", "additionalProperties": false, "required": ["scenarioId", "name", "kind", "actions", "constraintsSnapshot", "assumptions", "leadTimeDeltaDays"],
+      "properties": { "scenarioId": { "type": "string" }, "name": { "type": "string", "minLength": 1 }, "kind": { "enum": ["premium_freight", "reallocation", "hybrid", "custom"] }, "actions": { "type": "array", "items": { "type": "object" }, "minItems": 1, "maxItems": 20 }, "constraintsSnapshot": { "type": "object" }, "assumptions": { "type": "array", "items": { "type": "string" }, "maxItems": 10 }, "leadTimeDeltaDays": { "type": "integer", "minimum": -30, "maximum": 30 } }
     },
     "scenarioResult": {
       "type": "object", "additionalProperties": false, "required": ["scenarioId", "spendUsd", "atRiskOrderCount", "marginImpactPoints", "constraintChecks", "provenance"],
       "properties": { "scenarioId": { "type": "string" }, "spendUsd": { "type": "number", "minimum": 0 }, "atRiskOrderCount": { "type": "integer", "minimum": 0 }, "marginImpactPoints": { "type": "number" }, "constraintChecks": { "type": "array", "items": { "type": "object" } }, "provenance": { "type": "array", "items": { "type": "string" } } }
     },
     "simulateMitigationInput": {
-      "type": "object", "additionalProperties": false, "required": ["caseId", "expectedStateVersion", "scenario"],
-      "properties": { "caseId": { "type": "string" }, "expectedStateVersion": { "type": "integer", "minimum": 1 }, "scenario": { "$ref": "#/$defs/scenarioSpec" } }
+      "type": "object", "additionalProperties": false, "required": ["caseId", "expectedStateVersion", "originTurnId", "scenario"],
+      "properties": { "caseId": { "type": "string" }, "expectedStateVersion": { "type": "integer", "minimum": 1 }, "originTurnId": { "type": "string" }, "scenario": { "$ref": "#/$defs/scenarioSpec" }, "sensitivityDeltas": { "type": "array", "items": { "type": "integer", "minimum": -30, "maximum": 30 }, "minItems": 1, "maxItems": 5 } }
     },
     "simulateMitigationOutput": { "$ref": "#/$defs/scenarioResult" },
     "compareScenariosInput": {
-      "type": "object", "additionalProperties": false, "required": ["caseId", "scenarioIds"],
-      "properties": { "caseId": { "type": "string" }, "scenarioIds": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 10, "uniqueItems": true } }
+      "type": "object", "additionalProperties": false, "required": ["caseId", "expectedStateVersion", "scenarioIds"],
+      "properties": { "caseId": { "type": "string" }, "expectedStateVersion": { "type": "integer", "minimum": 1 }, "scenarioIds": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 5, "uniqueItems": true } }
     },
     "compareScenariosOutput": {
       "type": "object", "additionalProperties": false, "required": ["results", "metricOrder", "constraintSnapshotHash"],

@@ -25,6 +25,9 @@ export interface CaseStateView {
     maxNodes: number;
   };
   evidenceSelection: { claimIds: string[]; sourceIds: string[] };
+  scenarios: Array<{ scenarioId: string; name: string; kind: string; status: string; specHash: string; resultVersion: string }>;
+  activeScenarioId: string | null;
+  approvals: Array<{ actionId: string; actionType: string; status: string; previewDiffHash: string; stateVersion: number; expiresAt: string; committedAt?: string | null }>;
 }
 
 export interface GraphNodeView {
@@ -50,6 +53,26 @@ export interface DecisionCanvasData {
   evidence: EvidenceView;
   nodeRisks: Array<{ nodeId: string; level: RiskLevel; label: string }>;
   selectionClaims: Record<string, string[]>;
+  scenarioComparison: ScenarioComparison | null;
+  scenarioNotice: string | null;
+}
+
+export interface ScenarioComparisonItem {
+  scenarioId: string; scenarioVersion: number; name: string; kind: string;
+  spendUsd: number; atRiskOrderCount: number; protectedAtRiskOrderCount: number;
+  marginImpactPoints: number; feasible: boolean; tradeoff: string;
+  constraintChecks: Array<{ constraint: string; passed: boolean; message: string }>;
+  assumptions: string[];
+  conflicts: Array<{ claimId: string; statement: string; sourceIds: string[] }>;
+  sensitivity: Array<{ leadTimeDeltaDays: number; atRiskOrderCount: number; spendUsd: number; feasible: boolean }>;
+}
+export interface ScenarioComparison { caseId: string; stateVersion: number; constraintsHash: string; metricBasis: string[]; scenarios: ScenarioComparisonItem[]; recommendedScenarioId: string | null }
+
+export interface ApprovalPreview {
+  caseId: string; actionId: string; actionType: string; scenarioId: string | null; stateVersion: number;
+  proposedDiff: Array<{ target: string; field: string; before: unknown; after: unknown }>;
+  expectedEffect: string; costUsd: number; risks: string[]; approvalToken: string; diffHash: string;
+  expiresAt: string; actor: string; action: Record<string, unknown> & { type: string };
 }
 
 export interface IncidentData {

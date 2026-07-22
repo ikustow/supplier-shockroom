@@ -2,7 +2,7 @@
 
 ChatGPT-native workspace for investigating a seeded supplier disruption, comparing deterministic recovery scenarios, and committing only explicitly approved actions.
 
-The project is currently at **M3 implementation complete**: the deterministic core and versioned CaseState are exposed through MCP, with a React inline incident card and fullscreen-capable shared decision canvas. Conversation constraint updates refresh the mounted view; graph selection persists optimistically, recovers from stale versions, loads evidence, and becomes context for the next turn. Protocol and browser-level validation pass; final ChatGPT Developer Mode verification requires a public HTTPS tunnel.
+The project is currently at **M4 feature-complete MVP**: natural-language scenario drafting, deterministic simulation, sensitivity, comparison, versioned persistence, one-action previews, approval-bound mock commits, audit, and decision-brief/customer-memo export are exposed through MCP. The React decision canvas compares current scenarios and synchronizes the active choice with conversation context; a separate approval card shows the exact diff, cost, risks, expiry, and approve/edit/reject controls. Local protocol, contract, interaction, and end-to-end tests pass; final live ChatGPT Developer Mode verification requires a public HTTPS tunnel.
 
 ## Commands
 
@@ -18,8 +18,8 @@ The MCP endpoint is `http://127.0.0.1:8787/mcp`. Run `npm run inspect:mcp` in a 
 
 ## Repository map
 
-- `apps/mcp-server` — MCP endpoint, state synchronization, and widget resources (Phases 2–3)
-- `apps/widget` — self-contained React inline/fullscreen bundles (Phase 3)
+- `apps/mcp-server` — MCP endpoint, state synchronization, scenario/approval workflows, and widget resources (Phases 2–4)
+- `apps/widget` — self-contained React inline, fullscreen, and approval bundles (Phases 3–4)
 - `packages/contracts` — shared schemas and types
 - `packages/domain` — deterministic graph and simulation logic (Phase 1)
 - `packages/data` — SQLite repositories, migrations, and seeds (Phase 1)

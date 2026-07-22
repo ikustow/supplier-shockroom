@@ -4,7 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { StreamableHTTPServerTransportOptions } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { SqliteCaseStateRepository } from "@supplier-shockroom/case-state";
+import { SqliteCaseStateRepository, SqliteWorkflowRepository } from "@supplier-shockroom/case-state";
 import { APEX_INCIDENT_ID, openDatabase, seedDemoData, SqliteSupplyRepository } from "@supplier-shockroom/data";
 import { JsonConsoleLogger, type ToolLogger } from "./logger.js";
 import { createMcpServer } from "./mcp.js";
@@ -18,13 +18,14 @@ export interface ApplicationDependencies {
   close(): void;
 }
 
-export function createApplicationDependencies(options: { databasePath?: string; logger?: ToolLogger } = {}): ApplicationDependencies {
+export function createApplicationDependencies(options: { databasePath?: string; logger?: ToolLogger; clock?: () => Date; approvalSecret?: string } = {}): ApplicationDependencies {
   const databasePath = options.databasePath ?? ":memory:";
   const database = openDatabase(databasePath);
   const supply = new SqliteSupplyRepository(database);
   if (!supply.getIncident(APEX_INCIDENT_ID)) seedDemoData(database);
   const cases = new SqliteCaseStateRepository(database);
-  const service = new SupplierShockroomService(supply, cases, options.logger ?? new JsonConsoleLogger());
+  const workflow = new SqliteWorkflowRepository(database);
+  const service = new SupplierShockroomService(supply, cases, workflow, options.logger ?? new JsonConsoleLogger(), options.clock ?? (() => new Date()), options.approvalSecret ?? process.env.APPROVAL_TOKEN_SECRET ?? "supplier-shockroom-local-demo-secret");
   return { database, service, close: () => database.close() };
 }
 

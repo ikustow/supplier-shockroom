@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { HostBridge } from "./bridge.js";
 import { McpHostBridge, unwrapToolEnvelope } from "./bridge.js";
 import { groupByKind, riskFor, selectedPath, selectionContext } from "./model.js";
-import type { CaseStateView, DecisionCanvasData, EvidenceView, GraphNodeView } from "./types.js";
+import type { CaseStateView, DecisionCanvasData, EvidenceView, GraphNodeView, ScenarioComparisonItem } from "./types.js";
 
 type SubscribingBridge = HostBridge & { subscribe?: (listener: (value: unknown) => void) => () => void };
 export interface DecisionCanvasProps { bridge?: SubscribingBridge; initialData?: DecisionCanvasData }
@@ -94,6 +94,31 @@ export function DecisionCanvas({ bridge: suppliedBridge, initialData }: Decision
     } finally { setSaving(false); }
   }
 
+  async function selectScenario(scenario: ScenarioComparisonItem) {
+    if (!data || saving) return;
+    const base = data;
+    setSaving(true);
+    setStatus({ text: `Selecting ${scenario.name}…`, error: false });
+    setData({ ...base, state: { ...base.state, activeScenarioId: scenario.scenarioId } });
+    try {
+      const savedRaw = await bridge.callTool<unknown>("save_case_state", { caseId: base.caseId, expectedVersion: base.stateVersion, updateId: `widget-scenario-${base.stateVersion}-${scenario.scenarioId}`, patch: { activeScenarioId: scenario.scenarioId } });
+      const saved = unwrapToolEnvelope<{ version: number; state: CaseStateView }>(savedRaw);
+      if (!saved.ok) {
+        setData(base);
+        if (saved.error.code === "STALE_STATE" && typeof saved.error.details?.currentVersion === "number") await refreshAtVersion(saved.error.details.currentVersion);
+        setStatus({ text: saved.error.code === "STALE_STATE" ? "Case changed. Latest scenarios reloaded." : saved.error.message, error: true });
+        return;
+      }
+      const next = { ...base, stateVersion: saved.data.version, state: saved.data.state };
+      setData(next);
+      await bridge.updateModelContext(`Active mitigation scenario: ${scenario.name} (${scenario.scenarioId}). Spend $${scenario.spendUsd}; ${scenario.atRiskOrderCount} orders at risk; margin impact ${scenario.marginImpactPoints} points. Trade-off: ${scenario.tradeoff}. Assumptions: ${scenario.assumptions.join("; ") || "none"}. Conflicts: ${scenario.conflicts.map(({ statement }) => statement).join("; ") || "none"}.`);
+      setStatus({ text: `${scenario.name} is now the active scenario and shared conversation context.`, error: false });
+    } catch (error) {
+      setData(base);
+      setStatus({ text: error instanceof Error ? error.message : "Could not select scenario.", error: true });
+    } finally { setSaving(false); }
+  }
+
   if (!data && status.error) return <main className="surface status error" role="alert">{status.text}</main>;
   if (!data) return <main className="surface status" aria-busy="true"><span className="skeleton" aria-label="Loading decision canvas" /></main>;
   if (data.graph.nodes.length === 0) return <main className="surface status">No dependencies in the active horizon. Change the horizon in conversation.</main>;
@@ -101,6 +126,7 @@ export function DecisionCanvas({ bridge: suppliedBridge, initialData }: Decision
     <main className="surface canvas" aria-label="Supplier Shockroom decision canvas">
       <DecisionBrief state={data.state} />
       <div className={`save-status${status.error ? " error" : ""}`} role="status" aria-live="polite">{status.text}</div>
+      <ScenarioPanel comparison={data.scenarioComparison} notice={data.scenarioNotice} activeScenarioId={data.state.activeScenarioId} disabled={saving} onSelect={(scenario) => void selectScenario(scenario)} />
       <div className="workspace">
         <section className="graph" aria-label="Active dependency graph">
           <div className="graph-head">
@@ -120,6 +146,10 @@ export function DecisionCanvas({ bridge: suppliedBridge, initialData }: Decision
       </div>
     </main>
   );
+}
+
+function ScenarioPanel({ comparison, notice, activeScenarioId, disabled, onSelect }: { comparison: DecisionCanvasData["scenarioComparison"]; notice: string | null; activeScenarioId: string | null; disabled: boolean; onSelect: (scenario: ScenarioComparisonItem) => void }) {
+  return <section className="scenarios" aria-label="Scenario comparison"><div className="scenario-head"><h2>Recovery scenarios</h2>{comparison?.recommendedScenarioId && <span>Recommended from current constraints: {comparison.scenarios.find(({ scenarioId }) => scenarioId === comparison.recommendedScenarioId)?.name}</span>}</div>{!comparison ? <p className="scenario-notice">{notice}</p> : <div className="scenario-grid">{comparison.scenarios.map((scenario) => <article className="scenario-card" data-feasible={scenario.feasible} data-active={activeScenarioId === scenario.scenarioId} key={scenario.scenarioId}><header><strong>{scenario.name}</strong><span>{scenario.feasible ? "Feasible" : "Constraint conflict"}</span></header><dl><div><dt>Spend</dt><dd>${scenario.spendUsd.toLocaleString()}</dd></div><div><dt>Orders at risk</dt><dd>{scenario.atRiskOrderCount}</dd></div><div><dt>Margin</dt><dd>{scenario.marginImpactPoints} pts</dd></div></dl><p>{scenario.tradeoff}</p>{scenario.sensitivity.length > 0 && <details><summary>ETA sensitivity</summary><ul>{scenario.sensitivity.map((item) => <li key={item.leadTimeDeltaDays}>{item.leadTimeDeltaDays >= 0 ? "+" : ""}{item.leadTimeDeltaDays}d → {item.atRiskOrderCount} at risk, ${item.spendUsd.toLocaleString()}</li>)}</ul></details>}<details><summary>Assumptions and conflicts</summary><ul>{scenario.assumptions.map((item) => <li key={item}>{item}</li>)}{scenario.conflicts.map((item) => <li className="conflict" key={item.claimId}>{item.statement}</li>)}{scenario.constraintChecks.filter(({ passed }) => !passed).map((item) => <li className="conflict" key={item.constraint}>{item.message}</li>)}</ul></details><button className="button" aria-pressed={activeScenarioId === scenario.scenarioId} disabled={disabled || activeScenarioId === scenario.scenarioId} onClick={() => onSelect(scenario)}>{activeScenarioId === scenario.scenarioId ? "Active" : "Use scenario"}</button></article>)}</div>}</section>;
 }
 
 function DecisionBrief({ state }: { state: CaseStateView }) {

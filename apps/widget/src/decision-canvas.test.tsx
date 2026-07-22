@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { HostBridge } from "./bridge.js";
 import { DecisionCanvas } from "./decision-canvas.js";
 import { IncidentApp } from "./incident-app.js";
+import { ApprovalCard } from "./approval-card.js";
 import type { CaseStateView, DecisionCanvasData, IncidentData } from "./types.js";
 
 class FakeBridge implements HostBridge {
@@ -32,6 +33,7 @@ const baseState: CaseStateView = {
   constraints: { budgetUsd: 180000, protectedAccountIds: ["ACC-NORTHSTAR"], mustKeepRunningSkuIds: ["SKU-A"], approvedSuppliersOnly: true, horizonDays: 30 },
   graphSelection: { rootNodeId: "SUP-APEX", selectedNodeIds: [], highlightedPathIds: [], horizonDays: 30, maxNodes: 24 },
   evidenceSelection: { claimIds: [], sourceIds: [] },
+  scenarios: [], activeScenarioId: null, approvals: [],
 };
 
 function canvasData(state = baseState): DecisionCanvasData {
@@ -48,6 +50,8 @@ function canvasData(state = baseState): DecisionCanvasData {
     evidence: { claims: [], sources: [], conflicts: [] },
     nodeRisks: [{ nodeId: "SUP-APEX", level: "warning", label: "ETA source conflict" }, { nodeId: "SKU-C", level: "critical", label: "Shortage 2026-08-02" }],
     selectionClaims: { "SUP-APEX": ["CLM-ETA-CONFLICT"], "MCU-47": ["CLM-ETA-CONFLICT"], "SKU-C": ["CLM-BRNO-USABLE"] },
+    scenarioComparison: null,
+    scenarioNotice: "Simulate at least two scenarios to compare recovery options.",
   };
 }
 
@@ -106,5 +110,28 @@ describe("Phase 3 widget interactions", () => {
     await userEvent.setup().click(buttons[0]!);
     expect(bridge.messages[0]).toContain("decision canvas");
     expect(document.querySelector("input, textarea, nav")).toBeNull();
+  });
+
+  it("selects a scenario and publishes its trade-off, assumptions, and conflicts", async () => {
+    const bridge = new FakeBridge();
+    const withScenarios: DecisionCanvasData = { ...canvasData({ ...baseState, scenarios: [{ scenarioId: "SCN-HYBRID", name: "Hybrid", kind: "hybrid", status: "calculated", specHash: "spec", resultVersion: "v1" }] }), scenarioNotice: null, scenarioComparison: { caseId: baseState.caseId, stateVersion: 1, constraintsHash: "constraints", metricBasis: ["spendUsd"], recommendedScenarioId: "SCN-HYBRID", scenarios: [{ scenarioId: "SCN-HYBRID", scenarioVersion: 1, name: "Hybrid", kind: "hybrid", spendUsd: 102000, atRiskOrderCount: 3, protectedAtRiskOrderCount: 0, marginImpactPoints: .8, feasible: true, constraintChecks: [], tradeoff: "Balances coverage and spend.", assumptions: ["Premium capacity is available."], conflicts: [{ claimId: "CLM-NOVA", statement: "Lead time sources conflict.", sourceIds: ["SRC-1", "SRC-2"] }], sensitivity: [{ leadTimeDeltaDays: 3, atRiskOrderCount: 4, spendUsd: 102000, feasible: true }] }] } };
+    bridge.responder = () => ({ structuredContent: { ok: true, data: { version: 2, state: { ...withScenarios.state, version: 2, activeScenarioId: "SCN-HYBRID" } } } });
+    render(<DecisionCanvas bridge={bridge} initialData={withScenarios} />);
+    expect(screen.getByText("Lead time sources conflict.")).toBeTruthy();
+    expect(screen.getByText("+3d → 4 at risk, $102,000")).toBeTruthy();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Use scenario" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Active" })).toBeTruthy());
+    expect(bridge.calls[0]).toMatchObject({ name: "save_case_state", args: { patch: { activeScenarioId: "SCN-HYBRID" } } });
+    expect(bridge.contexts[0]).toContain("Lead time sources conflict");
+  });
+
+  it("keeps one side effect per approval card with approve, edit, and reject controls", async () => {
+    const bridge = new FakeBridge();
+    bridge.responder = (name) => name === "commit_approved_action" ? { structuredContent: { ok: true, data: { receiptId: "RCP-1", replayed: false } } } : { structuredContent: { ok: true, data: { status: "rejected" } } };
+    render(<ApprovalCard bridge={bridge} initialData={{ caseId: baseState.caseId, actionId: "ACT-1", actionType: "order_exception", scenarioId: null, stateVersion: 2, proposedDiff: [{ target: "SO-4104", field: "promisedAt", before: "2026-08-05", after: "2026-08-20" }], expectedEffect: "Move the customer promise.", costUsd: 0, risks: ["Account-owner review required."], approvalToken: "token", diffHash: "hash", expiresAt: "2026-07-22T11:00:00.000Z", actor: "ilia", action: { type: "order_exception" } }} />);
+    expect(screen.getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Approve", "Edit", "Reject"]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(screen.getByText(/receipt RCP-1/)).toBeTruthy());
+    expect(bridge.calls[0]).toMatchObject({ name: "commit_approved_action", args: { actionId: "ACT-1", expectedStateVersion: 2 } });
   });
 });
